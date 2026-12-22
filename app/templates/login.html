@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Sign In · LedgerSync{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_rgba(124,58,237,0.16),_transparent_55%)]">
+  <div class="w-full max-w-md bg-[#13131D] border border-[#232334] rounded-2xl p-6 glow-purple">
+    <div class="flex items-center gap-3 mb-6">
+      <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] flex items-center justify-center shadow-[0_0_20px_rgba(124,58,237,0.5)]">
+        <i data-lucide="git-compare" class="w-5 h-5 text-white"></i>
+      </span>
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-white">LedgerSync</h1>
+        <p class="text-xs text-[#94A3B8]">Diff-first invoice &amp; ledger reconciliation</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-1 bg-[#0B0B11] p-1 rounded-lg border border-[#232334] mb-5">
+      <a href="/login?mode=login" class="text-center py-1.5 text-xs font-medium rounded-md transition {% if mode == 'login' %}bg-[#7C3AED] text-white{% else %}text-[#94A3B8] hover:text-white{% endif %}">Sign In</a>
+      <a href="/login?mode=signup" class="text-center py-1.5 text-xs font-medium rounded-md transition {% if mode == 'signup' %}bg-[#7C3AED] text-white{% else %}text-[#94A3B8] hover:text-white{% endif %}">Create Account</a>
+    </div>
+
+    {% if error %}
+    <div class="mb-4 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200 flex items-center gap-2">
+      <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-rose-400"></i>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ '/login' if mode == 'login' else '/signup' }}" class="space-y-3.5">
+      {% if mode == 'signup' %}
+      <div>
+        <label class="block text-xs font-medium text-[#94A3B8] mb-1">Full Name</label>
+        <input name="full_name" type="text" required minlength="2" placeholder="Jordan Lee"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0B11] border border-[#232334] text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+      </div>
+      {% endif %}
+      <div>
+        <label class="block text-xs font-medium text-[#94A3B8] mb-1">Work Email</label>
+        <input id="email-input" name="email" type="email" required value="{{ email }}" placeholder="you@company.com"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0B11] border border-[#232334] text-sm text-white font-mono-num focus:outline-none focus:border-[#8B5CF6]" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#94A3B8] mb-1">Password</label>
+        <div class="relative">
+          <input id="password-input" name="password" type="password" required minlength="8" placeholder="••••••••"
+            class="w-full px-3 py-2 pr-9 rounded-lg bg-[#0B0B11] border border-[#232334] text-sm text-white font-mono-num focus:outline-none focus:border-[#8B5CF6]" />
+          <button type="button" id="toggle-pw" aria-label="Toggle password visibility"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-white">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-white text-sm font-medium transition shadow-[0_0_20px_rgba(124,58,237,0.35)]">
+        {{ 'Sign in to Triage Queue' if mode == 'login' else 'Create Accountant Account' }}
+      </button>
+    </form>
+
+    {% if mode == 'login' %}
+    <div class="mt-6 pt-5 border-t border-[#232334]">
+      <div class="text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8] mb-2.5">Quick Fill Demo Account</div>
+      <div class="space-y-1.5">
+        <button type="button" onclick="fillDemo('admin@ledgersync.app','Admin@123')"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#0B0B11] hover:bg-[#1A1A28] border border-[#232334] hover:border-[#7C3AED]/50 text-left transition">
+          <div>
+            <div class="text-xs font-medium text-white">Admin <span class="text-[#A78BFA] font-normal">· Full Access</span></div>
+            <div class="text-[11px] font-mono-num text-[#94A3B8]">admin@ledgersync.app</div>
+          </div>
+          <span class="kbd">Fill</span>
+        </button>
+        <button type="button" onclick="fillDemo('accountant@ledgersync.app','Account@123')"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#0B0B11] hover:bg-[#1A1A28] border border-[#232334] hover:border-emerald-500/40 text-left transition">
+          <div>
+            <div class="text-xs font-medium text-white">Accountant <span class="text-emerald-400 font-normal">· Upload &amp; Triage</span></div>
+            <div class="text-[11px] font-mono-num text-[#94A3B8]">accountant@ledgersync.app</div>
+          </div>
+          <span class="kbd">Fill</span>
+        </button>
+        <button type="button" onclick="fillDemo('auditor@ledgersync.app','Audit@123')"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#0B0B11] hover:bg-[#1A1A28] border border-[#232334] hover:border-sky-500/40 text-left transition">
+          <div>
+            <div class="text-xs font-medium text-white">Auditor <span class="text-sky-400 font-normal">· Read-Only (403 writes)</span></div>
+            <div class="text-[11px] font-mono-num text-[#94A3B8]">auditor@ledgersync.app</div>
+          </div>
+          <span class="kbd">Fill</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  function fillDemo(e, p) {
+    document.getElementById('email-input').value = e;
+    document.getElementById('password-input').value = p;
+  }
+  document.getElementById('toggle-pw')?.addEventListener('click', () => {
+    const inp = document.getElementById('password-input');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,222 @@
+{% set item = selected.item %}
+{% set entries = selected.entries %}
+{% set fuzzy = selected.fuzzy %}
+{% set badge_cls =
+  'text-violet-300 bg-violet-500/15 border-violet-500/40' if item.bucket == 'DUPLICATE' else
+  ('text-amber-300 bg-amber-500/15 border-amber-500/40' if item.bucket == 'MISMATCHED' else
+  ('text-rose-300 bg-rose-500/15 border-rose-500/40' if item.bucket == 'MISSING' else
+  ('text-sky-300 bg-sky-500/15 border-sky-500/40' if item.bucket == 'UNBILLED' else
+  'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'))) %}
+{% set ro_title = "Read-only Auditor role cannot modify records" if not can_write else "" %}
+
+<div class="p-5 lg:p-6 max-w-5xl mx-auto space-y-5">
+  <!-- Header -->
+  <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#232334]">
+    <div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="font-mono-num text-xl font-semibold text-white tracking-tight">{{ item.invoice_id }}</h1>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border {{ badge_cls }}">{{ item.bucket }}</span>
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-mono-num border {% if item.resolution_state == 'OPEN' %}bg-purple-500/10 text-purple-200 border-purple-500/30{% else %}bg-emerald-500/10 text-emerald-300 border-emerald-500/30{% endif %}">
+          {{ item.resolution_state }}
+        </span>
+      </div>
+      <p class="text-xs text-[#94A3B8] mt-1.5">{{ item.reason_summary }}</p>
+    </div>
+
+    <div class="text-right">
+      <div class="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">Exact Variance</div>
+      <div class="font-mono-num text-lg font-semibold {% if item.bucket == 'MATCHED' %}text-emerald-400{% elif item.variance_cents < 0 %}text-rose-400{% elif item.variance_cents > 0 %}text-amber-300{% else %}text-slate-200{% endif %}">
+        {% if item.bucket == 'MISSING' %}
+          {{ item.variance_cents|smoney }} <span class="text-xs font-normal text-rose-300/80">unpaid</span>
+        {% elif item.bucket == 'UNBILLED' %}
+          {{ item.variance_cents|smoney }} <span class="text-xs font-normal text-sky-300/80">unbilled</span>
+        {% elif item.bucket == 'DUPLICATE' %}
+          {{ item.variance_cents|smoney }} <span class="text-xs font-normal text-violet-300/80">duplicate</span>
+        {% elif item.variance_cents < 0 %}
+          {{ item.variance_cents|smoney }} <span class="text-xs font-normal text-rose-300/80">underpaid</span>
+        {% elif item.variance_cents > 0 %}
+          {{ item.variance_cents|smoney }} <span class="text-xs font-normal text-amber-300/80">overpaid</span>
+        {% else %}
+          $0.00 <span class="text-xs font-normal text-[#94A3B8]">exact cents</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub PR-Style Side-by-Side Diff Table -->
+  <div class="rounded-xl border border-[#232334] overflow-hidden bg-[#13131D]">
+    <div class="grid grid-cols-[120px_1fr_1fr] bg-[#0F0F18] border-b border-[#232334] text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+      <div class="px-3 py-2 border-r border-[#232334]">Field</div>
+      <div class="px-3.5 py-2 border-r border-[#232334] flex items-center gap-1.5 text-rose-300/90">
+        <span class="font-mono-num">−</span> Invoice (Expected)
+      </div>
+      <div class="px-3.5 py-2 flex items-center gap-1.5 text-emerald-300/90">
+        <span class="font-mono-num">+</span> Ledger (Actual)
+      </div>
+    </div>
+
+    {% set amt_diff = item.inv_amount_cents != item.led_amount_cents %}
+    {% set date_diff = (item.inv_date or '') != (item.led_date or '') and item.inv_date and item.led_date %}
+    {% set id_diff = item.bucket in ('MISSING', 'UNBILLED') %}
+
+    <!-- Row: Invoice ID -->
+    <div class="grid grid-cols-[120px_1fr_1fr] border-b border-[#1E1E2E] font-mono-num text-xs">
+      <div class="px-3 py-2.5 text-[#94A3B8] border-r border-[#232334] font-sans text-[11px] font-medium">Invoice ID</div>
+      <div class="px-3.5 py-2.5 border-r border-[#232334] {% if item.bucket == 'UNBILLED' %}text-[#64748B] italic bg-[#0D0D15]{% elif id_diff %}diff-cell-del text-rose-200{% else %}diff-cell-same text-slate-200{% endif %}">
+        {{ item.invoice_id if item.bucket != 'UNBILLED' else '— (not billed)' }}
+      </div>
+      <div class="px-3.5 py-2.5 {% if item.bucket == 'MISSING' %}text-[#64748B] italic bg-[#0D0D15]{% elif id_diff %}diff-cell-add text-emerald-200{% else %}diff-cell-same text-slate-200{% endif %}">
+        {{ item.invoice_id if item.bucket != 'MISSING' else '— (missing in ledger)' }}
+      </div>
+    </div>
+
+    <!-- Row: Vendor (with difflib character-level highlight on mismatch) -->
+    <div class="grid grid-cols-[120px_1fr_1fr] border-b border-[#1E1E2E] font-mono-num text-xs">
+      <div class="px-3 py-2.5 text-[#94A3B8] border-r border-[#232334] font-sans text-[11px] font-medium">
+        Vendor
+        {% if item.vendor_mismatch %}<div class="text-[9px] text-amber-400 mt-0.5 font-normal">char diff</div>{% endif %}
+      </div>
+      <div class="px-3.5 py-2.5 border-r border-[#232334] {% if item.bucket == 'UNBILLED' %}text-[#64748B] italic bg-[#0D0D15]{% elif item.vendor_mismatch %}diff-cell-del text-rose-100{% else %}diff-cell-same text-slate-200{% endif %}">
+        {% if item.bucket == 'UNBILLED' %}
+          —
+        {% elif selected.vendor_diff_left %}
+          {{ selected.vendor_diff_left | safe }}
+        {% else %}
+          {{ item.inv_vendor or '—' }}
+        {% endif %}
+      </div>
+      <div class="px-3.5 py-2.5 {% if item.bucket == 'MISSING' %}text-[#64748B] italic bg-[#0D0D15]{% elif item.vendor_mismatch %}diff-cell-add text-emerald-100{% else %}diff-cell-same text-slate-200{% endif %}">
+        {% if item.bucket == 'MISSING' %}
+          —
+        {% elif selected.vendor_diff_right %}
+          {{ selected.vendor_diff_right | safe }}
+        {% else %}
+          {{ item.led_vendor or '—' }}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Row: Amount -->
+    <div class="grid grid-cols-[120px_1fr_1fr] border-b border-[#1E1E2E] font-mono-num text-xs">
+      <div class="px-3 py-2.5 text-[#94A3B8] border-r border-[#232334] font-sans text-[11px] font-medium">Amount</div>
+      <div class="px-3.5 py-2.5 border-r border-[#232334] {% if item.bucket == 'UNBILLED' %}text-[#64748B] italic bg-[#0D0D15]{% elif amt_diff %}diff-cell-del text-rose-200 font-semibold{% else %}diff-cell-same text-slate-200{% endif %}">
+        {{ item.inv_amount_cents|money if item.bucket != 'UNBILLED' else '—' }}
+      </div>
+      <div class="px-3.5 py-2.5 {% if item.bucket == 'MISSING' %}text-[#64748B] italic bg-[#0D0D15]{% elif amt_diff %}diff-cell-add text-emerald-200 font-semibold{% else %}diff-cell-same text-slate-200{% endif %}">
+        {% if item.bucket == 'MISSING' %}
+          —
+        {% else %}
+          {{ item.led_amount_cents|money }}
+          {% if entries|length > 1 %}<span class="text-[10px] font-normal text-violet-300 ml-1">(sum of {{ entries|length }} entries)</span>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Row: Date -->
+    <div class="grid grid-cols-[120px_1fr_1fr] font-mono-num text-xs">
+      <div class="px-3 py-2.5 text-[#94A3B8] border-r border-[#232334] font-sans text-[11px] font-medium">Date</div>
+      <div class="px-3.5 py-2.5 border-r border-[#232334] {% if item.bucket == 'UNBILLED' %}text-[#64748B] italic bg-[#0D0D15]{% elif date_diff %}diff-cell-del text-rose-200{% else %}diff-cell-same text-slate-200{% endif %}">
+        {{ item.inv_date or '—' }}
+      </div>
+      <div class="px-3.5 py-2.5 {% if item.bucket == 'MISSING' %}text-[#64748B] italic bg-[#0D0D15]{% elif date_diff %}diff-cell-add text-emerald-200{% else %}diff-cell-same text-slate-200{% endif %}">
+        {{ item.led_date or '—' }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Stacked Ledger Entries for Duplicate / Triple Detection -->
+  {% if entries|length >= 2 %}
+  <div class="rounded-xl border border-violet-500/35 bg-violet-500/5 p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+        <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+        Stacked Ledger Entries ({{ entries|length }} records matched {{ item.invoice_id }})
+      </h2>
+      <span class="font-mono-num text-xs text-violet-200">Total: {{ item.led_amount_cents|money }}</span>
+    </div>
+    <div class="space-y-1.5">
+      {% for e in entries %}
+      <div class="grid grid-cols-[80px_110px_1fr_110px_110px] items-center gap-2 px-3 py-2 rounded-lg bg-[#13131D] border border-violet-500/20 font-mono-num text-xs">
+        <span class="text-violet-300 font-semibold">Entry #{{ e.entry_num }}</span>
+        <span class="text-[#94A3B8]">{{ e.entry_ref }}</span>
+        <span class="text-slate-200 truncate font-sans">{{ e.vendor }}</span>
+        <span class="text-[#94A3B8]">{{ e.date or '—' }}</span>
+        <span class="text-right text-emerald-300 font-medium">{{ e.amount_cents|money }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Smart Fuzzy Match Suggestion Block -->
+  {% if fuzzy and item.resolution_state == 'OPEN' %}
+  <div class="rounded-xl border border-[#7C3AED]/50 bg-[#7C3AED]/10 p-4">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-2 text-xs font-semibold text-[#C4B5FD]">
+        <i data-lucide="sparkles" class="w-4 h-4 text-[#A78BFA]"></i>
+        Suggested Fuzzy Match ({{ fuzzy.score_pct }}% confidence · {{ fuzzy.date_delta_days }}d date delta)
+      </div>
+      <span class="font-mono-num text-[11px] text-[#A78BFA]">{{ fuzzy.counterpart_bucket }}: {{ fuzzy.counterpart_id }}</span>
+    </div>
+    <div class="grid grid-cols-2 gap-3 text-xs font-mono-num bg-[#0B0B11] border border-[#232334] rounded-lg p-3">
+      <div>
+        <div class="text-[10px] uppercase font-sans text-[#64748B] mb-1">Invoice Side</div>
+        <div class="text-rose-100">{{ selected.fuzzy_vendor_left | safe }}</div>
+        <div class="text-[#94A3B8] mt-1">{{ (item.inv_amount_cents if item.bucket == 'MISSING' else fuzzy.amount_cents)|money }} · {{ item.inv_date if item.bucket == 'MISSING' else fuzzy.date }}</div>
+      </div>
+      <div class="border-l border-[#232334] pl-3">
+        <div class="text-[10px] uppercase font-sans text-[#64748B] mb-1">Ledger Side</div>
+        <div class="text-emerald-100">{{ selected.fuzzy_vendor_right | safe }}</div>
+        <div class="text-[#94A3B8] mt-1">{{ (fuzzy.amount_cents if item.bucket == 'MISSING' else item.led_amount_cents)|money }} · {{ fuzzy.date if item.bucket == 'MISSING' else item.led_date }}</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Resolution History Banner (if already closed) -->
+  {% if item.resolution_state in ('RESOLVED', 'IGNORED') %}
+  <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <span class="font-semibold text-emerald-300">{{ item.resolution_state }}</span>
+      {% if selected.resolved_by_name %}<span class="text-[#94A3B8]"> by {{ selected.resolved_by_name }}</span>{% endif %}
+      {% if item.resolved_at %}<span class="text-[#64748B] font-mono-num"> · {{ item.resolved_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>{% endif %}
+      <div class="text-slate-200 mt-1">{{ item.resolution_note }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Inline Resolution Controls -->
+  {% if item.bucket != 'MATCHED' %}
+  <div class="rounded-xl border border-[#232334] bg-[#13131D] p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <label for="resolution-note" class="text-xs font-medium text-[#94A3B8]">Resolution Note</label>
+      <span class="text-[11px] text-[#64748B]">Press <span class="kbd">N</span> to focus</span>
+    </div>
+    <textarea id="resolution-note" rows="2" placeholder="Document why this exception is cleared (e.g., wire fee, vendor typo verified)…"
+      {% if not can_write %}disabled title="{{ ro_title }}"{% endif %}
+      class="w-full rounded-lg bg-[#0B0B11] border border-[#232334] px-3 py-2 text-xs text-white placeholder-[#475569] focus:outline-none focus:border-[#8B5CF6] disabled:opacity-50 disabled:cursor-not-allowed">{{ item.resolution_note }}</textarea>
+
+    <div class="flex flex-wrap items-center gap-2 pt-1">
+      <button type="button" data-action="RESOLVE" {% if not can_write %}disabled title="{{ ro_title }}"{% endif %}
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+        <span class="kbd">R</span> Resolve
+      </button>
+      <button type="button" data-action="IGNORE" {% if not can_write %}disabled title="{{ ro_title }}"{% endif %}
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1A1A28] hover:bg-[#232334] border border-[#32324A] text-slate-200 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+        <span class="kbd">I</span> Ignore
+      </button>
+      {% if fuzzy and item.resolution_state == 'OPEN' %}
+      <button type="button" data-action="FUZZY_APPROVE" data-fuzzy-btn="1" {% if not can_write %}disabled title="{{ ro_title }}"{% endif %}
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-white text-xs font-medium transition shadow-[0_0_16px_rgba(124,58,237,0.35)] disabled:opacity-40 disabled:cursor-not-allowed">
+        <span class="kbd">F</span> Approve Fuzzy
+      </button>
+      {% endif %}
+      {% if not can_write %}
+      <span class="ml-auto inline-flex items-center gap-1.5 text-[11px] text-sky-300/90">
+        <i data-lucide="lock" class="w-3.5 h-3.5"></i> Auditor read-only mode (J / K active)
+      </span>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>

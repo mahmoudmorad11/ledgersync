@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Team &amp; Roles · LedgerSync{% endblock %}
+{% block body %}
+<main class="max-w-4xl w-full mx-auto px-4 py-6 space-y-6">
+  <div class="border-b border-[#232334] pb-4">
+    <h1 class="text-lg font-semibold text-white tracking-tight">Team &amp; Role-Based Access</h1>
+    <p class="text-xs text-[#94A3B8]">Admin-only console. Role changes and account status take effect immediately on the next request.</p>
+  </div>
+
+  {% if msg %}<div class="px-3.5 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-xs text-emerald-200">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="px-3.5 py-2 rounded-lg bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200">{{ err }}</div>{% endif %}
+
+  <form method="post" action="/team/invite" class="bg-[#13131D] border border-[#232334] rounded-xl p-4 grid sm:grid-cols-5 gap-2.5 items-end">
+    <div>
+      <label class="block text-[11px] text-[#94A3B8] mb-1">Full Name</label>
+      <input name="full_name" required placeholder="Alex Rivera" class="w-full px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-xs text-white" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#94A3B8] mb-1">Email</label>
+      <input name="email" type="email" required placeholder="alex@co.com" class="w-full px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-xs text-white font-mono-num" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#94A3B8] mb-1">Role</label>
+      <select name="role" class="w-full px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-xs text-white">
+        <option value="accountant">Accountant</option>
+        <option value="auditor">Auditor (Read-Only)</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#94A3B8] mb-1">Temp Password</label>
+      <input name="temp_password" type="password" required minlength="8" placeholder="8+ chars" class="w-full px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-xs text-white font-mono-num" />
+    </div>
+    <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white">Add Member</button>
+  </form>
+
+  <div class="rounded-xl border border-[#232334] bg-[#13131D] overflow-hidden">
+    <table class="w-full text-xs">
+      <thead class="bg-[#0F0F18] text-[#94A3B8] border-b border-[#232334]">
+        <tr>
+          <th class="text-left px-4 py-2.5 font-medium">Member</th>
+          <th class="text-left px-4 py-2.5 font-medium">Role</th>
+          <th class="text-left px-4 py-2.5 font-medium">Status</th>
+          <th class="text-right px-4 py-2.5 font-medium">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-[#1E1E2E]">
+        {% for m in members %}
+        <tr>
+          <td class="px-4 py-3">
+            <div class="font-medium text-white">{{ m.full_name }} {% if m.id == user.id %}<span class="text-[10px] text-[#A78BFA]">(you)</span>{% endif %}</div>
+            <div class="font-mono-num text-[11px] text-[#94A3B8]">{{ m.email }}</div>
+          </td>
+          <td class="px-4 py-3">
+            <form method="post" action="/team/{{ m.id }}/role" class="inline-flex items-center gap-1.5">
+              <select name="role" onchange="this.form.submit()" class="px-2 py-1 rounded bg-[#0B0B11] border border-[#232334] text-xs text-white">
+                <option value="admin" {% if m.role == 'admin' %}selected{% endif %}>Admin</option>
+                <option value="accountant" {% if m.role == 'accountant' %}selected{% endif %}>Accountant</option>
+                <option value="auditor" {% if m.role == 'auditor' %}selected{% endif %}>Auditor (Read-Only)</option>
+              </select>
+            </form>
+          </td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border {% if m.is_active %}bg-emerald-500/10 text-emerald-300 border-emerald-500/30{% else %}bg-rose-500/10 text-rose-300 border-rose-500/30{% endif %}">
+              {{ 'Active' if m.is_active else 'Deactivated' }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right">
+            {% if m.id != user.id %}
+            <form method="post" action="/team/{{ m.id }}/toggle" class="inline">
+              <button type="submit" class="text-xs {% if m.is_active %}text-rose-400{% else %}text-emerald-400{% endif %} hover:underline">
+                {{ 'Deactivate' if m.is_active else 'Reactivate' }}
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}

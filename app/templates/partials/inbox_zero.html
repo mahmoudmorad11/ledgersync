@@ -1,0 +1,35 @@
+<div class="h-full flex items-center justify-center p-8">
+  <div class="max-w-lg w-full bg-[#13131D] border border-emerald-500/30 rounded-2xl p-7 text-center shadow-[0_0_40px_rgba(16,185,129,0.12)]">
+    <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mx-auto mb-4">
+      <i data-lucide="check-check" class="w-6 h-6 text-emerald-400"></i>
+    </div>
+    <h2 class="text-xl font-semibold text-white tracking-tight">Queue Cleared</h2>
+    <p class="text-xs text-[#94A3B8] mt-1">All {{ stats.total_exceptions }} exceptions in <span class="text-white font-medium">{{ run.name }}</span> have been triaged.</p>
+
+    <div class="grid grid-cols-3 gap-2.5 my-6 text-left">
+      <div class="bg-[#0B0B11] border border-[#232334] rounded-lg p-3">
+        <div class="text-[10px] uppercase text-[#64748B] font-semibold">Total Invoiced</div>
+        <div class="font-mono-num text-sm text-white mt-0.5">{{ run.total_invoiced_cents|money }}</div>
+      </div>
+      <div class="bg-[#0B0B11] border border-[#232334] rounded-lg p-3">
+        <div class="text-[10px] uppercase text-[#64748B] font-semibold">Total Ledger</div>
+        <div class="font-mono-num text-sm text-white mt-0.5">{{ run.total_ledger_cents|money }}</div>
+      </div>
+      <div class="bg-[#0B0B11] border border-[#232334] rounded-lg p-3">
+        <div class="text-[10px] uppercase text-[#64748B] font-semibold">Cleared</div>
+        <div class="font-mono-num text-sm text-emerald-400 mt-0.5">{{ stats.resolved_only }} res · {{ stats.ignored_only }} ign</div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-center gap-2.5">
+      <a href="/export/{{ run.id }}?format=xlsx" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white transition">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Excel Report
+      </a>
+      {% if can_write %}
+      <a href="/upload" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1A1A28] hover:bg-[#232334] border border-[#32324A] text-xs font-medium text-slate-200 transition">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload New Batch
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>

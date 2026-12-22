@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} · LedgerSync{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center p-6">
+  <div class="max-w-md w-full bg-[#13131D] border border-rose-500/30 rounded-2xl p-6 text-center">
+    <div class="font-mono-num text-3xl font-bold text-rose-400 mb-1">{{ status_code }}</div>
+    <p class="text-sm text-slate-200 mb-5">{{ detail }}</p>
+    <a href="/triage" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white">Return to Triage Queue</a>
+  </div>
+</main>
+{% endblock %}

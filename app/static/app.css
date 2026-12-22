@@ -1,0 +1,125 @@
+/* LedgerSync — Dark obsidian & purple diff-triage theme */
+:root {
+  --bg: #0b0b11;
+  --surface: #13131d;
+  --surface-elev: #1a1a28;
+  --border: #232334;
+  --accent: #7c3aed;
+  --accent-bright: #8b5cf6;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --emerald: #10b981;
+  --rose: #f43f5e;
+  --amber: #f59e0b;
+  --violet: #a78bfa;
+  --sky: #38bdf8;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sleek thin scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #26263a; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #3b3b58; }
+
+/* Queue row selection slide + crisp purple left border */
+.queue-row {
+  border-left: 2px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease, opacity 220ms ease, max-height 240ms ease;
+}
+.queue-row:hover {
+  background-color: rgba(139, 92, 246, 0.06);
+}
+.queue-row.active {
+  background-color: rgba(124, 58, 237, 0.14);
+  border-left-color: var(--accent-bright);
+  box-shadow: inset 3px 0 12px -4px rgba(139, 92, 246, 0.55);
+  transform: translateX(1px);
+}
+.queue-row.collapsing {
+  opacity: 0;
+  transform: translateX(14px);
+  max-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-bottom-width: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Character-level diff marks (difflib.SequenceMatcher output) */
+mark.diff-char-del {
+  background: rgba(244, 63, 94, 0.28);
+  color: #fecdd3;
+  border-radius: 3px;
+  padding: 0 2px;
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 63, 94, 0.65);
+}
+mark.diff-char-add {
+  background: rgba(16, 185, 129, 0.28);
+  color: #a7f3d0;
+  border-radius: 3px;
+  padding: 0 2px;
+  text-decoration: underline;
+  text-decoration-color: rgba(16, 185, 129, 0.65);
+}
+
+/* Git-style side-by-side diff blocks */
+.diff-cell-del { background: rgba(244, 63, 94, 0.09); border-left: 2px solid rgba(244, 63, 94, 0.7); }
+.diff-cell-add { background: rgba(16, 185, 129, 0.09); border-left: 2px solid rgba(16, 185, 129, 0.7); }
+.diff-cell-same { border-left: 2px solid transparent; }
+
+/* Subtle progress fill transition */
+#progress-fill { transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Keycap badges */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 0.25rem;
+  background: #0b0b11;
+  border: 1px solid #32324a;
+  color: #cbd5e1;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Toast pop */
+#toast {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+#toast.hidden-toast {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+/* Subtle inspector entry animation */
+@keyframes paneFade {
+  from { opacity: 0.45; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pane-enter { animation: paneFade 140ms ease-out; }
+
+/* Purple ambient glow for focused surfaces */
+.glow-purple { box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 8px 32px -12px rgba(124, 58, 237, 0.45); }

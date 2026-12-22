@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Workspace Settings · LedgerSync{% endblock %}
+{% block body %}
+<main class="max-w-2xl w-full mx-auto px-4 py-6 space-y-5">
+  <div class="border-b border-[#232334] pb-4">
+    <h1 class="text-lg font-semibold text-white tracking-tight">Workspace Settings</h1>
+    <p class="text-xs text-[#94A3B8]">Configure reconciliation variance tolerance (stored in integer cents) and fuzzy-match date windows.</p>
+  </div>
+
+  {% if msg %}<div class="px-3.5 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-xs text-emerald-200">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="px-3.5 py-2 rounded-lg bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200">{{ err }}</div>{% endif %}
+
+  <form method="post" action="/settings" class="bg-[#13131D] border border-[#232334] rounded-xl p-5 space-y-4">
+    <div>
+      <label class="block text-xs font-medium text-slate-200 mb-1">Auto-Match Variance Tolerance (USD)</label>
+      <input name="tolerance_dollars" type="text" value="{{ tolerance_dollars }}" required
+        class="w-40 px-3 py-2 rounded-lg bg-[#0B0B11] border border-[#232334] font-mono-num text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+      <p class="text-[11px] text-[#64748B] mt-1">Stored internally as integer cents ({{ settings.tolerance_cents }}¢). Amount diffs ≤ threshold auto-match when vendor names match (e.g., minor bank wire fees).</p>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-slate-200 mb-1">Fuzzy Match Date Window (± days)</label>
+      <input name="fuzzy_window_days" type="number" min="0" max="60" value="{{ settings.fuzzy_window_days }}" required
+        class="w-28 px-3 py-2 rounded-lg bg-[#0B0B11] border border-[#232334] font-mono-num text-sm text-white focus:outline-none focus:border-[#8B5CF6]" />
+      <p class="text-[11px] text-[#64748B] mt-1">Uses Python <code>datetime.timedelta</code> to suggest matches between MISSING invoices and UNBILLED ledger rows.</p>
+    </div>
+
+    <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-1">
+      <input type="checkbox" name="fuzzy_enabled_default" {% if settings.fuzzy_enabled_default %}checked{% endif %} class="accent-[#7C3AED]" />
+      Enable Smart Fuzzy Matching by default on new runs
+    </label>
+
+    <div class="pt-2 border-t border-[#232334] flex justify-end">
+      <button type="submit" class="px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white transition">Save Settings</button>
+    </div>
+  </form>
+</main>
+{% endblock %}

@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Exception Triage · LedgerSync{% endblock %}
+
+{% block header_left %}
+{% if run %}
+<span class="text-[#232334]">/</span>
+<select aria-label="Active reconciliation run" onchange="location.href='/triage?run_id=' + this.value"
+  class="bg-[#0B0B11] border border-[#232334] rounded-md px-2 py-1 text-xs font-medium text-slate-100 max-w-[230px] truncate focus:outline-none focus:border-[#8B5CF6]">
+  {% for r in runs %}
+  <option value="{{ r.id }}" {% if r.id == run.id %}selected{% endif %}>{{ r.name }}</option>
+  {% endfor %}
+</select>
+<div class="hidden md:flex items-center gap-2 shrink-0 ml-1">
+  <div class="w-24 h-1.5 rounded-full bg-[#232334] overflow-hidden">
+    <div id="progress-fill" class="h-full bg-gradient-to-r from-[#7C3AED] to-[#10B981] rounded-full" style="width: {{ stats.progress_pct }}%"></div>
+  </div>
+  <span id="progress-label" class="text-[11px] font-mono-num text-[#94A3B8]">{{ stats.cleared_exceptions }} / {{ stats.total_exceptions }} cleared</span>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block header_export %}
+{% if run %}
+<details class="relative">
+  <summary class="list-none cursor-pointer px-2.5 py-1 rounded-md text-xs font-medium text-[#94A3B8] hover:text-white hover:bg-[#1A1A28] flex items-center gap-1.5">
+    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export
+  </summary>
+  <div class="absolute right-0 mt-1.5 w-48 bg-[#13131D] border border-[#232334] rounded-lg shadow-2xl py-1 z-40">
+    <a href="/export/{{ run.id }}?format=xlsx" class="block px-3 py-1.5 text-xs text-slate-200 hover:bg-[#7C3AED]/20">Multi-sheet Excel (.xlsx)</a>
+    <a href="/export/{{ run.id }}?format=csv&bucket=ALL" class="block px-3 py-1.5 text-xs text-slate-200 hover:bg-[#7C3AED]/20">Full Run (.csv)</a>
+    <a href="/export/{{ run.id }}?format=csv&bucket={{ status_filter }}" class="block px-3 py-1.5 text-xs text-slate-200 hover:bg-[#7C3AED]/20">Current Filter (.csv)</a>
+  </div>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if not run %}
+<main class="flex-1 flex items-center justify-center p-8">
+  <div class="text-center max-w-sm">
+    <i data-lucide="inbox" class="w-10 h-10 mx-auto text-[#8B5CF6] mb-3"></i>
+    <h2 class="text-base font-semibold text-white">No reconciliation batches yet</h2>
+    <p class="text-xs text-[#94A3B8] mt-1 mb-4">Upload an Invoices file and Ledger file or load the sample dataset to begin triaging diffs.</p>
+    {% if can_write %}
+    <a href="/upload" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white">Upload Batch</a>
+    {% endif %}
+  </div>
+</main>
+{% else %}
+<!-- Filter Strip + Search -->
+<div class="shrink-0 bg-[#0F0F18] border-b border-[#232334] px-3 py-1.5 flex items-center justify-between gap-3 overflow-x-auto">
+  <div class="flex items-center gap-1 shrink-0">
+    {% set pills = [
+      ('OPEN', 'Open Queue', 'text-purple-200'),
+      ('MISMATCHED', 'Mismatched', 'text-amber-300'),
+      ('MISSING', 'Missing', 'text-rose-300'),
+      ('DUPLICATE', 'Duplicate', 'text-violet-300'),
+      ('UNBILLED', 'Unbilled', 'text-sky-300'),
+      ('MATCHED', 'Matched', 'text-emerald-300'),
+      ('RESOLVED', 'Resolved', 'text-slate-300')
+    ] %}
+    {% for key, label, dotcls in pills %}
+    <a href="/triage?run_id={{ run.id }}&filter={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+      class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if status_filter == key %}bg-[#1A1A28] text-white border border-[#7C3AED]/60 shadow-[0_0_10px_rgba(124,58,237,0.2)]{% else %}text-[#94A3B8] border border-transparent hover:text-white hover:bg-[#13131D]{% endif %}">
+      <span class="{{ dotcls }}">{{ label }}</span>
+      <span id="cnt-{{ key }}" class="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-[#0B0B11] text-[#94A3B8]">{{ stats.counts[key] }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="flex items-center gap-2 shrink-0">
+    <form method="get" action="/triage" class="relative">
+      <input type="hidden" name="run_id" value="{{ run.id }}" />
+      <input type="hidden" name="filter" value="{{ status_filter }}" />
+      <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]"></i>
+      <input id="queue-search" name="q" value="{{ q }}" placeholder="Search ID or vendor…"
+        class="w-48 lg:w-60 pl-8 pr-8 py-1 rounded-md bg-[#0B0B11] border border-[#232334] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#8B5CF6]" />
+      <span class="kbd absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
+    </form>
+    <button type="button" data-toggle-help title="Keyboard shortcuts (?)" class="kbd hover:border-[#8B5CF6] hover:text-white cursor-pointer">?</button>
+  </div>
+</div>
+
+<!-- Main Split-Pane Workspace -->
+<main id="triage-app" data-run-id="{{ run.id }}" data-filter="{{ status_filter }}" data-can-write="{{ 'true' if can_write else 'false' }}"
+  class="flex-1 min-h-0 flex overflow-hidden" style="height: calc(100vh - 90px);">
+
+  <!-- Left Pane: Compact Triage Queue -->
+  <aside class="w-[320px] lg:w-[370px] shrink-0 bg-[#13131D] border-r border-[#232334] overflow-y-auto flex flex-col">
+    {% if queue %}
+    <div id="queue-list" class="divide-y divide-[#1D1D2B]">
+      {% for row in queue %}
+      {% set is_active = selected and selected.item.id == row.id %}
+      {% set badge_cls =
+        'text-violet-300 bg-violet-500/15 border-violet-500/30' if row.bucket == 'DUPLICATE' else
+        ('text-amber-300 bg-amber-500/15 border-amber-500/30' if row.bucket == 'MISMATCHED' else
+        ('text-rose-300 bg-rose-500/15 border-rose-500/30' if row.bucket == 'MISSING' else
+        ('text-sky-300 bg-sky-500/15 border-sky-500/30' if row.bucket == 'UNBILLED' else
+        'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'))) %}
+      <button type="button" data-item-id="{{ row.id }}"
+        class="queue-row w-full text-left px-3 py-2.5 cursor-pointer {% if is_active %}active{% endif %}">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono-num text-xs font-semibold text-white truncate">{{ row.invoice_id }}</span>
+            {% if row.fuzzy_pair_key and row.resolution_state == 'OPEN' %}
+            <span class="px-1 py-0.5 rounded text-[9px] font-semibold bg-[#7C3AED]/25 text-[#C4B5FD] border border-[#7C3AED]/40 shrink-0">FUZZY</span>
+            {% endif %}
+          </div>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border {{ badge_cls }} shrink-0">{{ row.bucket }}</span>
+        </div>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs text-[#94A3B8] truncate">{{ row.inv_vendor or row.led_vendor }}</span>
+          <span class="font-mono-num text-xs shrink-0 {% if row.bucket == 'MATCHED' %}text-emerald-400{% elif row.variance_cents < 0 %}text-rose-400{% elif row.variance_cents > 0 %}text-amber-300{% else %}text-slate-300{% endif %}">
+            {% if row.bucket == 'MATCHED' %}
+              {{ row.inv_amount_cents|money }}
+            {% else %}
+              {{ row.variance_cents|smoney }}
+            {% endif %}
+          </span>
+        </div>
+        <div class="mt-0.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] text-[#64748B] truncate">{{ row.reason_summary }}</span>
+          {% if row.resolution_state in ('RESOLVED', 'IGNORED') %}
+          <span class="text-[10px] font-mono-num text-emerald-400 shrink-0">{{ row.resolution_state }}</span>
+          {% endif %}
+        </div>
+      </button>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-6 text-center text-xs text-[#64748B] my-auto">No records in <span class="text-slate-300 font-medium">{{ status_filter }}</span>.</div>
+    {% endif %}
+  </aside>
+
+  <!-- Right Pane: Side-by-Side Diff Inspector (Always Visible) -->
+  <section id="inspector-pane" class="flex-1 min-w-0 bg-[#0B0B11] overflow-y-auto">
+    {% if selected %}
+      {% include "partials/inspector.html" %}
+    {% elif stats.inbox_zero and status_filter == 'OPEN' %}
+      {% include "partials/inbox_zero.html" %}
+    {% else %}
+      <div class="h-full flex flex-col items-center justify-center p-8 text-center">
+        <i data-lucide="file-diff" class="w-9 h-9 text-[#32324A] mb-2"></i>
+        <p class="text-sm text-[#94A3B8]">Select a record on the left or switch filter pills to inspect diffs.</p>
+      </div>
+    {% endif %}
+  </section>
+</main>
+
+<!-- Compact Keyboard Shortcut Overlay (?) -->
+<div id="shortcut-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-[#13131D] border border-[#232334] rounded-xl p-5 glow-purple">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-semibold text-white">Keyboard Shortcuts</h3>
+      <button type="button" data-toggle-help class="text-[#94A3B8] hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="space-y-2 text-xs">
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Next / Previous row</span><span><span class="kbd">J</span> <span class="kbd">K</span></span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Arrow navigation</span><span><span class="kbd">↓</span> <span class="kbd">↑</span></span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Resolve &amp; advance</span><span class="kbd">R</span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Ignore / False positive</span><span class="kbd">I</span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Approve fuzzy match</span><span class="kbd">F</span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Focus Resolution Note</span><span class="kbd">N</span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Search queue</span><span class="kbd">/</span></div>
+      <div class="flex justify-between"><span class="text-[#94A3B8]">Close / blur</span><span class="kbd">Esc</span></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/triage.js"></script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Upload &amp; Column Mapper · LedgerSync{% endblock %}
+{% block body %}
+<main class="max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#232334] pb-4">
+    <div>
+      <h1 class="text-lg font-semibold text-white tracking-tight">Upload &amp; Column Mapper</h1>
+      <p class="text-xs text-[#94A3B8]">Upload Invoices and Bank/Accounting Ledger CSV or XLSX files. Duplicate uploads are flagged via SHA-256 checksums.</p>
+    </div>
+    {% if not stage %}
+    <form method="post" action="/upload/stage">
+      <input type="hidden" name="use_sample" value="1" />
+      <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7C3AED]/20 hover:bg-[#7C3AED]/30 border border-[#7C3AED]/50 text-[#C4B5FD] text-xs font-medium transition">
+        <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Load Sample Dataset (32 Inv / 36 Ledger)
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if error %}
+  <div class="px-4 py-2.5 rounded-lg bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200 flex items-center gap-2">
+    <i data-lucide="alert-circle" class="w-4 h-4 text-rose-400"></i> {{ error }}
+  </div>
+  {% endif %}
+
+  {% if not stage %}
+  <form method="post" action="/upload/stage" enctype="multipart/form-data" class="space-y-4">
+    <div class="grid md:grid-cols-2 gap-4">
+      <label class="dropzone block cursor-pointer rounded-xl border border-dashed border-[#32324A] hover:border-[#8B5CF6] bg-[#13131D] p-7 text-center transition">
+        <input id="inv-file" name="invoices_file" type="file" accept=".csv,.xlsx" required class="hidden" />
+        <i data-lucide="file-spreadsheet" class="w-8 h-8 mx-auto text-rose-400/90 mb-2"></i>
+        <div class="text-sm font-medium text-white">Invoices File (Expected)</div>
+        <div id="inv-name" class="text-xs text-[#94A3B8] mt-1">Drop .csv or .xlsx here, or click to browse</div>
+      </label>
+
+      <label class="dropzone block cursor-pointer rounded-xl border border-dashed border-[#32324A] hover:border-[#8B5CF6] bg-[#13131D] p-7 text-center transition">
+        <input id="led-file" name="ledger_file" type="file" accept=".csv,.xlsx" required class="hidden" />
+        <i data-lucide="landmark" class="w-8 h-8 mx-auto text-emerald-400/90 mb-2"></i>
+        <div class="text-sm font-medium text-white">Bank / Accounting Ledger (Actual)</div>
+        <div id="led-name" class="text-xs text-[#94A3B8] mt-1">Drop .csv or .xlsx here, or click to browse</div>
+      </label>
+    </div>
+    <div class="flex justify-end">
+      <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white transition">
+        Inspect Headers &amp; Map Columns <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </form>
+  {% else %}
+  <!-- Column Mapping Step -->
+  {% if stage.dup_warnings %}
+  <div class="rounded-lg bg-amber-500/10 border border-amber-500/40 px-4 py-3 text-xs text-amber-200 space-y-1">
+    <div class="font-semibold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i> SHA-256 Duplicate File Warning</div>
+    {% for w in stage.dup_warnings %}<div>{{ w }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" action="/upload/run" class="space-y-5">
+    <input type="hidden" name="stage_token" value="{{ stage.token }}" />
+    <div class="bg-[#13131D] border border-[#232334] rounded-xl p-4 flex flex-wrap items-end gap-4">
+      <div class="flex-1 min-w-[240px]">
+        <label class="block text-xs font-medium text-[#94A3B8] mb-1">Batch Name</label>
+        <input name="batch_name" value="{{ stage.default_batch_name }}" required
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0B11] border border-[#232334] text-xs text-white focus:outline-none focus:border-[#8B5CF6]" />
+      </div>
+      <label class="inline-flex items-center gap-2 text-xs text-slate-200 pb-2 cursor-pointer">
+        <input type="checkbox" name="fuzzy_enabled" {% if settings.fuzzy_enabled_default %}checked{% endif %} class="accent-[#7C3AED]" />
+        Smart Fuzzy Match (±{{ settings.fuzzy_window_days }}d, tol {{ settings.tolerance_cents|money }})
+      </label>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-[#13131D] border border-[#232334] rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center border-b border-[#232334] pb-2">
+          <span class="text-xs font-semibold text-white">Invoices: {{ stage.inv_name }}</span>
+          <span class="font-mono-num text-[10px] text-[#94A3B8]">{{ stage.inv_row_count }} rows · {{ stage.inv_hash[:8] }}</span>
+        </div>
+        {% for fkey, flabel in [('invoice_id','Invoice ID'),('vendor','Vendor'),('amount','Amount'),('date','Date')] %}
+        <div class="grid grid-cols-[110px_1fr] items-center gap-2 text-xs">
+          <label class="text-[#94A3B8]">{{ flabel }}</label>
+          <select name="inv_col_{{ fkey }}" required class="px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-white font-mono-num text-xs">
+            {% for h in stage.inv_headers %}
+            <option value="{{ h }}" {% if stage.inv_guess[fkey] == h %}selected{% endif %}>{{ h }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="bg-[#13131D] border border-[#232334] rounded-xl p-4 space-y-3">
+        <div class="flex justify-between items-center border-b border-[#232334] pb-2">
+          <span class="text-xs font-semibold text-white">Ledger: {{ stage.led_name }}</span>
+          <span class="font-mono-num text-[10px] text-[#94A3B8]">{{ stage.led_row_count }} rows · {{ stage.led_hash[:8] }}</span>
+        </div>
+        {% for fkey, flabel in [('invoice_id','Invoice ID / Ref'),('vendor','Vendor / Payee'),('amount','Amount'),('date','Date')] %}
+        <div class="grid grid-cols-[110px_1fr] items-center gap-2 text-xs">
+          <label class="text-[#94A3B8]">{{ flabel }}</label>
+          <select name="led_col_{{ fkey }}" required class="px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-white font-mono-num text-xs">
+            {% for h in stage.led_headers %}
+            <option value="{{ h }}" {% if stage.led_guess[fkey] == h %}selected{% endif %}>{{ h }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        <div class="grid grid-cols-[110px_1fr] items-center gap-2 text-xs">
+          <label class="text-[#94A3B8]">Entry ID (opt)</label>
+          <select name="led_col_entry_ref" class="px-2.5 py-1.5 rounded bg-[#0B0B11] border border-[#232334] text-white font-mono-num text-xs">
+            <option value="">(auto-number)</option>
+            {% for h in stage.led_headers %}
+            <option value="{{ h }}" {% if stage.led_guess['entry_ref'] == h %}selected{% endif %}>{{ h }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between">
+      <a href="/upload" class="text-xs text-[#94A3B8] hover:text-white">← Cancel &amp; re-upload</a>
+      <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-xs font-medium text-white transition shadow-[0_0_20px_rgba(124,58,237,0.35)]">
+        <i data-lucide="play" class="w-3.5 h-3.5"></i> Run Reconciliation Engine
+      </button>
+    </div>
+  </form>
+  {% endif %}
+
+  <!-- Previous Runs -->
+  <section class="pt-4 border-t border-[#232334]">
+    <h2 class="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-3">Recent Batches</h2>
+    <div class="rounded-xl border border-[#232334] bg-[#13131D] overflow-hidden">
+      <table class="w-full text-xs">
+        <thead class="bg-[#0F0F18] text-[#94A3B8] border-b border-[#232334]">
+          <tr>
+            <th class="text-left px-3 py-2 font-medium">Batch</th>
+            <th class="text-left px-3 py-2 font-medium">Files &amp; SHA-256</th>
+            <th class="text-right px-3 py-2 font-medium">Rows</th>
+            <th class="text-right px-3 py-2 font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#1E1E2E]">
+          {% for r in runs %}
+          <tr>
+            <td class="px-3 py-2.5">
+              <a href="/triage?run_id={{ r.id }}" class="font-medium text-white hover:text-[#C4B5FD]">{{ r.name }}</a>
+              <div class="text-[10px] font-mono-num text-[#64748B]">{{ r.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</div>
+            </td>
+            <td class="px-3 py-2.5 font-mono-num text-[11px] text-[#94A3B8]">
+              <div>{{ r.invoices_filename }} <span class="text-[#64748B]">({{ r.invoices_sha256[:8] }})</span></div>
+              <div>{{ r.ledger_filename }} <span class="text-[#64748B]">({{ r.ledger_sha256[:8] }})</span></div>
+            </td>
+            <td class="px-3 py-2.5 text-right font-mono-num text-slate-300">{{ r.invoice_count }} / {{ r.ledger_count }}</td>
+            <td class="px-3 py-2.5 text-right space-x-2 whitespace-nowrap">
+              <a href="/triage?run_id={{ r.id }}" class="text-[#A78BFA] hover:underline">Open</a>
+              <a href="/export/{{ r.id }}?format=xlsx" class="text-slate-300 hover:underline">XLSX</a>
+              {% if user.role == 'admin' %}
+              <form method="post" action="/runs/{{ r.id }}/delete" class="inline" onsubmit="return confirm('Delete this batch permanently?');">
+                <button type="submit" class="text-rose-400 hover:underline">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  [['inv-file', 'inv-name'], ['led-file', 'led-name']].forEach(([fid, nid]) => {
+    const inp = document.getElementById(fid), lbl = document.getElementById(nid);
+    const zone = inp?.closest('.dropzone');
+    inp?.addEventListener('change', () => { if (inp.files[0]) lbl.textContent = inp.files[0].name; });
+    zone?.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('border-[#8B5CF6]'); });
+    zone?.addEventListener('dragleave', () => zone.classList.remove('border-[#8B5CF6]'));
+    zone?.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('border-[#8B5CF6]');
+      if (e.dataTransfer.files.length) { inp.files = e.dataTransfer.files; lbl.textContent = e.dataTransfer.files[0].name; }
+    });
+  });
+</script>
+{% endblock %}

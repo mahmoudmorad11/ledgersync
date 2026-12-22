@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}LedgerSync{% endblock %} · Diff Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body class="bg-[#0B0B11] text-[#F8FAFC] min-h-screen flex flex-col">
+  {% if user %}
+  <header class="h-12 shrink-0 bg-[#13131D] border-b border-[#232334] px-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="/triage" class="flex items-center gap-2 text-sm font-semibold tracking-tight text-white shrink-0">
+        <span class="w-6 h-6 rounded-md bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] flex items-center justify-center shadow-[0_0_12px_rgba(124,58,237,0.5)]">
+          <i data-lucide="git-compare" class="w-3.5 h-3.5 text-white"></i>
+        </span>
+        <span>LedgerSync</span>
+      </a>
+      {% block header_left %}{% endblock %}
+    </div>
+
+    <nav class="flex items-center gap-1 shrink-0">
+      <a href="/triage" class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if active_nav == 'triage' %}bg-[#7C3AED]/20 text-[#C4B5FD] border border-[#7C3AED]/40{% else %}text-[#94A3B8] hover:text-white hover:bg-[#1A1A28]{% endif %}">
+        <i data-lucide="inbox" class="w-3.5 h-3.5"></i> Triage
+      </a>
+      {% if user.role in ('admin', 'accountant') %}
+      <a href="/upload" class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if active_nav == 'upload' %}bg-[#7C3AED]/20 text-[#C4B5FD] border border-[#7C3AED]/40{% else %}text-[#94A3B8] hover:text-white hover:bg-[#1A1A28]{% endif %}">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload
+      </a>
+      {% endif %}
+      <a href="/audit" class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if active_nav == 'audit' %}bg-[#7C3AED]/20 text-[#C4B5FD] border border-[#7C3AED]/40{% else %}text-[#94A3B8] hover:text-white hover:bg-[#1A1A28]{% endif %}">
+        <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5"></i> Audit Log
+      </a>
+      {% if user.role == 'admin' %}
+      <a href="/team" class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if active_nav == 'team' %}bg-[#7C3AED]/20 text-[#C4B5FD] border border-[#7C3AED]/40{% else %}text-[#94A3B8] hover:text-white hover:bg-[#1A1A28]{% endif %}">
+        <i data-lucide="users" class="w-3.5 h-3.5"></i> Team
+      </a>
+      <a href="/settings" class="px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition {% if active_nav == 'settings' %}bg-[#7C3AED]/20 text-[#C4B5FD] border border-[#7C3AED]/40{% else %}text-[#94A3B8] hover:text-white hover:bg-[#1A1A28]{% endif %}">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Settings
+      </a>
+      {% endif %}
+      {% block header_export %}{% endblock %}
+
+      <div class="h-4 w-px bg-[#232334] mx-1.5"></div>
+      <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border {% if user.role == 'admin' %}bg-[#7C3AED]/15 text-[#C4B5FD] border-[#7C3AED]/40{% elif user.role == 'accountant' %}bg-emerald-500/10 text-emerald-300 border-emerald-500/30{% else %}bg-slate-500/10 text-slate-300 border-slate-500/30{% endif %}" title="{{ user.email }}">
+        {{ user.full_name.split()[0] }} · {{ 'Admin' if user.role == 'admin' else ('Accountant' if user.role == 'accountant' else 'Read-Only') }}
+      </span>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" title="Sign out" class="p-1.5 rounded-md text-[#94A3B8] hover:text-rose-400 hover:bg-[#1A1A28] transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        </button>
+      </form>
+    </nav>
+  </header>
+  {% endif %}
+
+  {% block body %}{% endblock %}
+
+  <div id="toast" class="hidden-toast fixed bottom-5 right-5 z-50 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#161626] border border-[#7C3AED]/60 text-slate-100"></div>
+  <script>if (window.lucide) lucide.createIcons();</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
